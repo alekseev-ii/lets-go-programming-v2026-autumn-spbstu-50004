@@ -38,11 +38,6 @@ func main() {
 		panic(fmt.Errorf("read valcurs: %w", err))
 	}
 
-	err = valCurses.ParseValues()
-	if err != nil {
-		panic(fmt.Errorf("parse valcurs: %w", err))
-	}
-
 	valCurses.SortByGreaterValue()
 
 	err = valCurses.Save(cfg.OutputFile)
