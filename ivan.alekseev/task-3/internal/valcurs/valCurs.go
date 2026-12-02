@@ -41,20 +41,9 @@ func NewValCurs(sourceFile *os.File) (ValCurs, error) {
 	return valCurs, nil
 }
 
-func (vc *ValCurs) ParseValues() error {
-	for i := range vc.Valutes {
-		err := vc.Valutes[i].ParseValue()
-		if err != nil {
-			return fmt.Errorf("parse value %s: %w", vc.Valutes[i].Value, err)
-		}
-	}
-
-	return nil
-}
-
 func (vc *ValCurs) SortByGreaterValue() {
 	sort.Slice(vc.Valutes, func(i, j int) bool {
-		return vc.Valutes[i].ValueFloat > vc.Valutes[j].ValueFloat
+		return vc.Valutes[i].Value > vc.Valutes[j].Value
 	})
 }
 
