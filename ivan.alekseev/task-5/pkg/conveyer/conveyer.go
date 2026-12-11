@@ -163,7 +163,11 @@ func (c *Conveyer) Run(ctx context.Context) error {
 	}
 	c.mu.RUnlock()
 
-	return fmt.Errorf("run: %w", result)
+	if result != nil {
+		return fmt.Errorf("run: %w", result)
+	}
+
+	return nil
 }
 
 func (c *Conveyer) getOrCreate(chanID string) chan string {
