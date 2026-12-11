@@ -25,9 +25,11 @@ func PrefixDecoratorFunc(ctx context.Context,
 			if !ok {
 				return nil
 			}
+
 			if strings.Contains(msg, noDecorator) {
 				return errNoDecorator
 			}
+
 			if !strings.HasPrefix(msg, prefix) {
 				msg = prefix + msg
 			}
