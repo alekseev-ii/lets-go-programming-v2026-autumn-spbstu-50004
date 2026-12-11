@@ -15,18 +15,18 @@ func MultiplexerFunc(ctx context.Context,
 	input []chan string,
 	output chan string,
 ) error {
-	var wg sync.WaitGroup
-	for _, in := range input {
-		wg.Add(1)
+	var wgChanFunctions sync.WaitGroup
+	for _, inputChan := range input {
+		wgChanFunctions.Add(1)
 
-		go func(in chan string) {
-			defer wg.Done()
+		go func(inputChan chan string) {
+			defer wgChanFunctions.Done()
 
 			for {
 				select {
 				case <-ctx.Done():
 					return
-				case msg, ok := <-in:
+				case msg, ok := <-inputChan:
 					if !ok {
 						return
 					}
@@ -40,10 +40,10 @@ func MultiplexerFunc(ctx context.Context,
 					}
 				}
 			}
-		}(in)
+		}(inputChan)
 	}
 
-	wg.Wait()
+	wgChanFunctions.Wait()
 
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("multiplexer: %w", err)
