@@ -17,6 +17,7 @@ func MultiplexerFunc(ctx context.Context,
 	var wg sync.WaitGroup
 	for _, in := range input {
 		wg.Add(1)
+
 		go func(in chan string) {
 			defer wg.Done()
 			for {
@@ -27,6 +28,7 @@ func MultiplexerFunc(ctx context.Context,
 					if !ok {
 						return
 					}
+
 					if !strings.Contains(msg, noMultiplexer) {
 						select {
 						case output <- msg:
@@ -38,6 +40,8 @@ func MultiplexerFunc(ctx context.Context,
 			}
 		}(in)
 	}
+
 	wg.Wait()
+
 	return nil
 }

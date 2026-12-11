@@ -7,6 +7,7 @@ func SeparatorFunc(ctx context.Context,
 	output []chan string,
 ) error {
 	chanInd := 0
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -20,6 +21,7 @@ func SeparatorFunc(ctx context.Context,
 			case <-ctx.Done():
 				return ctx.Err()
 			}
+
 			chanInd = (chanInd + 1) % len(output)
 		}
 	}
