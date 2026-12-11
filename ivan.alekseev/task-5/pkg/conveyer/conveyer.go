@@ -12,14 +12,21 @@ const (
 
 var errChannelNotFound = errors.New("chan not found")
 
-type conveyer struct {
+type Conveyer struct {
 	size     int
 	channels map[string]chan string
 	handlers []func(ctx context.Context) error
 	mu       sync.RWMutex
 }
 
-func (c *conveyer) RegisterDecorator(
+func New(size int) *Conveyer {
+	return &Conveyer{
+		size:     size,
+		channels: make(map[string]chan string),
+	}
+}
+
+func (c *Conveyer) RegisterDecorator(
 	fn func(
 		ctx context.Context,
 		input chan string,
@@ -36,7 +43,7 @@ func (c *conveyer) RegisterDecorator(
 	c.mu.Unlock()
 }
 
-func (c *conveyer) RegisterMultiplexer(
+func (c *Conveyer) RegisterMultiplexer(
 	fn func(
 		ctx context.Context,
 		input []chan string,
@@ -57,7 +64,7 @@ func (c *conveyer) RegisterMultiplexer(
 	c.mu.Unlock()
 }
 
-func (c *conveyer) RegisterSeparator(
+func (c *Conveyer) RegisterSeparator(
 	fn func(
 		ctx context.Context,
 		input chan string,
@@ -78,7 +85,7 @@ func (c *conveyer) RegisterSeparator(
 	c.mu.Unlock()
 }
 
-func (c *conveyer) Send(input string, data string) error {
+func (c *Conveyer) Send(input string, data string) error {
 	c.mu.RLock()
 	ch, ok := c.channels[input]
 	c.mu.RUnlock()
@@ -91,7 +98,7 @@ func (c *conveyer) Send(input string, data string) error {
 	return errChannelNotFound
 }
 
-func (c *conveyer) Recv(output string) (string, error) {
+func (c *Conveyer) Recv(output string) (string, error) {
 	c.mu.RLock()
 	ch, ok := c.channels[output]
 	c.mu.RUnlock()
@@ -105,7 +112,41 @@ func (c *conveyer) Recv(output string) (string, error) {
 	return "", errChannelNotFound
 }
 
-func (c *conveyer) getOrCreate(id string) chan string {
+func (c *Conveyer) Run(ctx context.Context) error {
+	c.mu.RLock()
+	handlers := append([]func(ctx context.Context) error(nil), c.handlers...)
+	c.mu.RUnlock()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	errCh := make(chan error, len(handlers))
+	var wg sync.WaitGroup
+
+	for _, handler := range handlers {
+		wg.Add(1)
+		go func(handler func(ctx context.Context) error) {
+			defer wg.Done()
+			if err := handler(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				errCh <- err
+			}
+		}(handler)
+	}
+	var result error
+	select {
+	case <-ctx.Done():
+	case result = <-errCh:
+	}
+	cancel()
+	wg.Wait()
+	c.mu.RLock()
+	for _, ch := range c.channels {
+		close(ch)
+	}
+	c.mu.RUnlock()
+	return result
+}
+
+func (c *Conveyer) getOrCreate(id string) chan string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
