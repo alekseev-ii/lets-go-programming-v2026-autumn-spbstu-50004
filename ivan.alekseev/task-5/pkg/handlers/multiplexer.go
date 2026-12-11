@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 )
@@ -20,6 +21,7 @@ func MultiplexerFunc(ctx context.Context,
 
 		go func(in chan string) {
 			defer wg.Done()
+
 			for {
 				select {
 				case <-ctx.Done():
@@ -42,6 +44,10 @@ func MultiplexerFunc(ctx context.Context,
 	}
 
 	wg.Wait()
+
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("multiplexer: %w", err)
+	}
 
 	return nil
 }

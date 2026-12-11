@@ -3,6 +3,7 @@ package conveyer
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 )
 
@@ -23,11 +24,13 @@ func New(size int) *Conveyer {
 	return &Conveyer{
 		size:     size,
 		channels: make(map[string]chan string),
+		handlers: make([]func(ctx context.Context) error, 0),
+		mu:       sync.RWMutex{},
 	}
 }
 
 func (c *Conveyer) RegisterDecorator(
-	fn func(
+	handlerFunction func(
 		ctx context.Context,
 		input chan string,
 		output chan string,
@@ -35,16 +38,16 @@ func (c *Conveyer) RegisterDecorator(
 	input string,
 	output string,
 ) {
-	in, out := c.getOrCreate(input), c.getOrCreate(output)
+	inputChannel, outputChannel := c.getOrCreate(input), c.getOrCreate(output)
 	c.mu.Lock()
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, in, out)
+		return handlerFunction(ctx, inputChannel, outputChannel)
 	})
 	c.mu.Unlock()
 }
 
 func (c *Conveyer) RegisterMultiplexer(
-	fn func(
+	handlerFunction func(
 		ctx context.Context,
 		input []chan string,
 		output chan string,
@@ -52,22 +55,23 @@ func (c *Conveyer) RegisterMultiplexer(
 	input []string,
 	output string,
 ) {
-	in := make([]chan string, len(input))
-	for i, inputId := range input {
-		in[i] = c.getOrCreate(inputId)
+	inputChannels := make([]chan string, len(input))
+
+	for i, inputID := range input {
+		inputChannels[i] = c.getOrCreate(inputID)
 	}
 
-	out := c.getOrCreate(output)
+	outputChannel := c.getOrCreate(output)
 
 	c.mu.Lock()
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, in, out)
+		return handlerFunction(ctx, inputChannels, outputChannel)
 	})
 	c.mu.Unlock()
 }
 
 func (c *Conveyer) RegisterSeparator(
-	fn func(
+	handlerFunction func(
 		ctx context.Context,
 		input chan string,
 		output []chan string,
@@ -75,16 +79,16 @@ func (c *Conveyer) RegisterSeparator(
 	input string,
 	output []string,
 ) {
-	in := c.getOrCreate(input)
-	out := make([]chan string, len(output))
+	inputChannel := c.getOrCreate(input)
+	outputChannels := make([]chan string, len(output))
 
-	for i, outputId := range output {
-		out[i] = c.getOrCreate(outputId)
+	for i, outputID := range output {
+		outputChannels[i] = c.getOrCreate(outputID)
 	}
 
 	c.mu.Lock()
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, in, out)
+		return handlerFunction(ctx, inputChannel, outputChannels)
 	})
 	c.mu.Unlock()
 }
@@ -130,13 +134,13 @@ func (c *Conveyer) Run(ctx context.Context) error {
 
 	errCh := make(chan error, len(handlers))
 
-	var wg sync.WaitGroup
+	var wgHandlers sync.WaitGroup
 
 	for _, handler := range handlers {
-		wg.Add(1)
+		wgHandlers.Add(1)
 
 		go func(handler func(ctx context.Context) error) {
-			defer wg.Done()
+			defer wgHandlers.Done()
 
 			if err := handler(ctx); err != nil && !errors.Is(err, context.Canceled) {
 				errCh <- err
@@ -151,7 +155,7 @@ func (c *Conveyer) Run(ctx context.Context) error {
 	case result = <-errCh:
 	}
 	cancel()
-	wg.Wait()
+	wgHandlers.Wait()
 
 	c.mu.RLock()
 	for _, ch := range c.channels {
@@ -159,19 +163,19 @@ func (c *Conveyer) Run(ctx context.Context) error {
 	}
 	c.mu.RUnlock()
 
-	return result
+	return fmt.Errorf("run: %w", result)
 }
 
-func (c *Conveyer) getOrCreate(id string) chan string {
+func (c *Conveyer) getOrCreate(chanID string) chan string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if ch, ok := c.channels[id]; ok {
+	if ch, ok := c.channels[chanID]; ok {
 		return ch
 	}
 
 	ch := make(chan string, c.size)
-	c.channels[id] = ch
+	c.channels[chanID] = ch
 
 	return ch
 }
