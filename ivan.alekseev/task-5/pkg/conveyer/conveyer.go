@@ -30,6 +30,7 @@ func New(size int) *Conveyer {
 		channels: make(map[string]chan string),
 		handlers: make([]func(ctx context.Context) error, 0),
 		mu:       sync.RWMutex{},
+		done:     make(chan struct{}),
 	}
 }
 
