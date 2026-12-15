@@ -13,7 +13,7 @@ const (
 
 var (
 	errChannelNotFound = errors.New("chan not found")
-	errConveyerStopped = errors.New("sending on stopped conveyer")
+	errStoppedConveyer = errors.New("call Send on stopped conveyer")
 )
 
 type Conveyer struct {
@@ -21,19 +21,15 @@ type Conveyer struct {
 	channels map[string]chan string
 	handlers []func(ctx context.Context) error
 	mu       sync.RWMutex
-	ctx      context.Context
-	cancel   context.CancelFunc
+	done     chan struct{}
 }
 
 func New(size int) *Conveyer {
-	ctx, cancel := context.WithCancel(nil)
 	return &Conveyer{
 		size:     size,
 		channels: make(map[string]chan string),
 		handlers: make([]func(ctx context.Context) error, 0),
 		mu:       sync.RWMutex{},
-		ctx:      ctx,
-		cancel:   cancel,
 	}
 }
 
@@ -105,21 +101,17 @@ func (c *Conveyer) Send(input string, data string) error {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	if c.ctx.Err() != nil {
-		return errConveyerStopped
-	}
-
-	ch, ok := c.channels[input]
+	sendChannel, ok := c.channels[input]
 
 	if !ok {
 		return errChannelNotFound
 	}
 
 	select {
-	case ch <- data:
+	case sendChannel <- data:
 		return nil
-	case <-c.ctx.Done():
-		return errConveyerStopped
+	case <-c.done:
+		return errStoppedConveyer
 	}
 }
 
@@ -172,7 +164,7 @@ func (c *Conveyer) Run(ctx context.Context) error {
 	}
 
 	cancel()
-	c.cancel()
+	close(c.done)
 	wgHandlers.Wait()
 
 	c.mu.RLock()
