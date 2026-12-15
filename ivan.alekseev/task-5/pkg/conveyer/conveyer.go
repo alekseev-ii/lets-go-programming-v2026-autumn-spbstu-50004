@@ -11,21 +11,29 @@ const (
 	undefined = "undefined"
 )
 
-var errChannelNotFound = errors.New("chan not found")
+var (
+	errChannelNotFound = errors.New("chan not found")
+	errConveyerStopped = errors.New("sending on stopped conveyer")
+)
 
 type Conveyer struct {
 	size     int
 	channels map[string]chan string
 	handlers []func(ctx context.Context) error
 	mu       sync.RWMutex
+	ctx      context.Context
+	cancel   context.CancelFunc
 }
 
 func New(size int) *Conveyer {
+	ctx, cancel := context.WithCancel(nil)
 	return &Conveyer{
 		size:     size,
 		channels: make(map[string]chan string),
 		handlers: make([]func(ctx context.Context) error, 0),
 		mu:       sync.RWMutex{},
+		ctx:      ctx,
+		cancel:   cancel,
 	}
 }
 
@@ -95,16 +103,24 @@ func (c *Conveyer) RegisterSeparator(
 
 func (c *Conveyer) Send(input string, data string) error {
 	c.mu.RLock()
-	ch, ok := c.channels[input]
-	c.mu.RUnlock()
+	defer c.mu.RUnlock()
 
-	if ok {
-		ch <- data
-
-		return nil
+	if c.ctx.Err() != nil {
+		return errConveyerStopped
 	}
 
-	return errChannelNotFound
+	ch, ok := c.channels[input]
+
+	if !ok {
+		return errChannelNotFound
+	}
+
+	select {
+	case ch <- data:
+		return nil
+	case <-c.ctx.Done():
+		return errConveyerStopped
+	}
 }
 
 func (c *Conveyer) Recv(output string) (string, error) {
@@ -154,7 +170,9 @@ func (c *Conveyer) Run(ctx context.Context) error {
 	case <-ctx.Done():
 	case result = <-errCh:
 	}
+
 	cancel()
+	c.cancel()
 	wgHandlers.Wait()
 
 	c.mu.RLock()
