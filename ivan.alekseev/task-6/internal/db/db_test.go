@@ -1,9 +1,7 @@
 package db
 
 import (
-	"database/sql"
 	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -11,16 +9,11 @@ import (
 )
 
 func TestNew(t *testing.T) {
-	//t.Parallel()
+	t.Parallel()
 
 	t.Run("testNew", func(t *testing.T) {
-		mockDB, _, _ := sqlmock.New()
-		defer func(mockDB *sql.DB) {
-			err := mockDB.Close()
-			if err != nil {
-				panic(fmt.Errorf("close mockDB: %w", err))
-			}
-		}(mockDB)
+		mockDB, mock, _ := sqlmock.New()
+		defer mock.ExpectClose()
 
 		New(mockDB)
 	})
@@ -75,12 +68,7 @@ func TestDBService_GetNames(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			mockDB, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer func(mockDB *sql.DB) {
-				err := mockDB.Close()
-				if err != nil {
-					panic(fmt.Errorf("close mockDB: %w", err))
-				}
-			}(mockDB)
+			defer mock.ExpectClose()
 
 			exp := mock.ExpectQuery("SELECT name FROM users")
 			if testCase.queryErr != nil {
@@ -152,12 +140,7 @@ func TestDBService_GetUniqueNames(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			mockDB, mock, err := sqlmock.New()
 			require.NoError(t, err)
-			defer func(mockDB *sql.DB) {
-				err := mockDB.Close()
-				if err != nil {
-					panic(fmt.Errorf("close mockDB: %w", err))
-				}
-			}(mockDB)
+			defer mock.ExpectClose()
 
 			exp := mock.ExpectQuery("SELECT DISTINCT name FROM users")
 			if testCase.queryErr != nil {
@@ -165,6 +148,17 @@ func TestDBService_GetUniqueNames(t *testing.T) {
 			} else {
 				exp.WillReturnRows(testCase.rows)
 			}
+
+			got, err := New(mockDB).GetUniqueNames()
+
+			if testCase.wantErr {
+				require.Error(t, err)
+				require.Nil(t, got)
+			} else {
+				require.NoError(t, err)
+				require.Equal(t, testCase.want, got)
+			}
+			require.NoError(t, mock.ExpectationsWereMet())
 		})
 	}
 }
