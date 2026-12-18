@@ -1,10 +1,11 @@
-package db
+package db_test
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/alekseev-ii/task-6/internal/db"
 	"github.com/stretchr/testify/require"
 )
 
@@ -15,7 +16,7 @@ func TestNew(t *testing.T) {
 		mockDB, mock, _ := sqlmock.New()
 		defer mock.ExpectClose()
 
-		New(mockDB)
+		db.New(mockDB)
 	})
 }
 
@@ -77,7 +78,7 @@ func TestDBService_GetNames(t *testing.T) {
 				exp.WillReturnRows(testCase.rows)
 			}
 
-			got, err := New(mockDB).GetNames()
+			got, err := db.New(mockDB).GetNames()
 
 			if testCase.wantErr {
 				require.Error(t, err)
@@ -149,7 +150,7 @@ func TestDBService_GetUniqueNames(t *testing.T) {
 				exp.WillReturnRows(testCase.rows)
 			}
 
-			got, err := New(mockDB).GetUniqueNames()
+			got, err := db.New(mockDB).GetUniqueNames()
 
 			if testCase.wantErr {
 				require.Error(t, err)
