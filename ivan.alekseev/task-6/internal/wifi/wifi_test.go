@@ -12,9 +12,7 @@ import (
 
 //go:generate mockery --all --testonly --quiet --outpkg wifi_test --output .
 
-var (
-	errInterfaces = errors.New("interfaces error")
-)
+var errInterfaces = errors.New("interfaces error")
 
 func TestNew(t *testing.T) {
 	t.Parallel()
