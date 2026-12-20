@@ -12,10 +12,16 @@ import (
 
 //go:generate mockery --all --testonly --quiet --outpkg wifi_test --output .
 
+var (
+	errInterfaces = errors.New("interfaces error")
+)
+
 func TestNew(t *testing.T) {
 	t.Parallel()
 
 	t.Run("testNew", func(t *testing.T) {
+		t.Parallel()
+
 		myWiFi.New(NewWiFiHandle(t))
 	})
 }
@@ -43,7 +49,7 @@ func TestWiFiService_GetAddresses(t *testing.T) {
 		{
 			name:    "interfaces error",
 			ifaces:  nil,
-			retErr:  errors.New("some error"),
+			retErr:  errInterfaces,
 			want:    nil,
 			wantErr: true,
 		},
@@ -58,6 +64,8 @@ func TestWiFiService_GetAddresses(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
 			mock := NewWiFiHandle(t)
 			mock.On("Interfaces").Return(testCase.ifaces, testCase.retErr)
 
@@ -94,7 +102,7 @@ func TestWiFiService_GetNames(t *testing.T) {
 		{
 			name:    "interfaces error",
 			ifaces:  nil,
-			retErr:  errors.New("some error"),
+			retErr:  errInterfaces,
 			want:    nil,
 			wantErr: true,
 		},
@@ -109,6 +117,8 @@ func TestWiFiService_GetNames(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
 			mock := NewWiFiHandle(t)
 			mock.On("Interfaces").Return(testCase.ifaces, testCase.retErr)
 

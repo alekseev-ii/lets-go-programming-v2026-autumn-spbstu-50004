@@ -9,10 +9,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+var (
+	errQuery = errors.New("query error")
+	errRow   = errors.New("row err")
+)
+
 func TestNew(t *testing.T) {
 	t.Parallel()
 
 	t.Run("testNew", func(t *testing.T) {
+		t.Parallel()
+
 		mockDB, mock, _ := sqlmock.New()
 		defer mock.ExpectClose()
 
@@ -42,7 +49,7 @@ func TestDBService_GetNames(t *testing.T) {
 		{
 			name:     "query error",
 			rows:     nil,
-			queryErr: errors.New("boom"),
+			queryErr: errQuery,
 			want:     nil,
 			wantErr:  true,
 		},
@@ -58,7 +65,7 @@ func TestDBService_GetNames(t *testing.T) {
 			rows: sqlmock.NewRows([]string{"name"}).
 				AddRow("name0").
 				AddRow("name1").
-				RowError(1, errors.New("row err")),
+				RowError(1, errRow),
 			queryErr: nil,
 			want:     nil,
 			wantErr:  true,
@@ -67,11 +74,14 @@ func TestDBService_GetNames(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
 			mockDB, mock, err := sqlmock.New()
 			require.NoError(t, err)
 			defer mock.ExpectClose()
 
 			exp := mock.ExpectQuery("SELECT name FROM users")
+
 			if testCase.queryErr != nil {
 				exp.WillReturnError(testCase.queryErr)
 			} else {
@@ -87,6 +97,7 @@ func TestDBService_GetNames(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, testCase.want, got)
 			}
+
 			require.NoError(t, mock.ExpectationsWereMet())
 		})
 	}
@@ -114,7 +125,7 @@ func TestDBService_GetUniqueNames(t *testing.T) {
 		{
 			name:     "query error",
 			rows:     nil,
-			queryErr: errors.New("boom"),
+			queryErr: errQuery,
 			want:     nil,
 			wantErr:  true,
 		},
@@ -130,7 +141,7 @@ func TestDBService_GetUniqueNames(t *testing.T) {
 			rows: sqlmock.NewRows([]string{"name"}).
 				AddRow("name0").
 				AddRow("name1").
-				RowError(1, errors.New("row err")),
+				RowError(1, errRow),
 			queryErr: nil,
 			want:     nil,
 			wantErr:  true,
@@ -139,11 +150,14 @@ func TestDBService_GetUniqueNames(t *testing.T) {
 
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
 			mockDB, mock, err := sqlmock.New()
 			require.NoError(t, err)
 			defer mock.ExpectClose()
 
 			exp := mock.ExpectQuery("SELECT DISTINCT name FROM users")
+
 			if testCase.queryErr != nil {
 				exp.WillReturnError(testCase.queryErr)
 			} else {
@@ -159,6 +173,7 @@ func TestDBService_GetUniqueNames(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, testCase.want, got)
 			}
+
 			require.NoError(t, mock.ExpectationsWereMet())
 		})
 	}
